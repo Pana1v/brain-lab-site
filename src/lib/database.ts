@@ -1,6 +1,6 @@
 import { supabase, Database } from './supabase'
 
-// Type aliases for easier use
+// Type aliases for all tables
 type Announcement = Database['public']['Tables']['announcements']['Row']
 type AnnouncementInsert = Database['public']['Tables']['announcements']['Insert']
 type AnnouncementUpdate = Database['public']['Tables']['announcements']['Update']
@@ -13,24 +13,36 @@ type Project = Database['public']['Tables']['projects']['Row']
 type ProjectInsert = Database['public']['Tables']['projects']['Insert']
 type ProjectUpdate = Database['public']['Tables']['projects']['Update']
 
+type ResearchPaper = Database['public']['Tables']['research_papers']['Row']
+type ResearchPaperInsert = Database['public']['Tables']['research_papers']['Insert']
+type ResearchPaperUpdate = Database['public']['Tables']['research_papers']['Update']
+
+type GalleryPhoto = Database['public']['Tables']['gallery_photos']['Row']
+type GalleryPhotoInsert = Database['public']['Tables']['gallery_photos']['Insert']
+type GalleryPhotoUpdate = Database['public']['Tables']['gallery_photos']['Update']
+
+type Achievement = Database['public']['Tables']['achievements']['Row']
+type AchievementInsert = Database['public']['Tables']['achievements']['Insert']
+type AchievementUpdate = Database['public']['Tables']['achievements']['Update']
+
+// Generic error handler
+const handleError = (error: unknown, operation: string) => {
+  console.error(`Error ${operation}:`, error)
+  throw error
+}
+
 // Announcements API
 export const announcementsApi = {
-  // Get all announcements
   async getAll(): Promise<Announcement[]> {
     const { data, error } = await supabase
       .from('announcements')
       .select('*')
       .order('created_at', { ascending: false })
     
-    if (error) {
-      console.error('Error fetching announcements:', error)
-      throw error
-    }
-    
+    if (error) handleError(error, 'fetching announcements')
     return data || []
   },
 
-  // Get announcement by ID
   async getById(id: string): Promise<Announcement | null> {
     const { data, error } = await supabase
       .from('announcements')
@@ -38,15 +50,10 @@ export const announcementsApi = {
       .eq('id', id)
       .single()
     
-    if (error) {
-      console.error('Error fetching announcement:', error)
-      return null
-    }
-    
+    if (error) handleError(error, 'fetching announcement')
     return data
   },
 
-  // Create new announcement
   async create(announcement: AnnouncementInsert): Promise<Announcement> {
     const { data, error } = await supabase
       .from('announcements')
@@ -54,15 +61,10 @@ export const announcementsApi = {
       .select()
       .single()
     
-    if (error) {
-      console.error('Error creating announcement:', error)
-      throw error
-    }
-    
+    if (error) handleError(error, 'creating announcement')
     return data
   },
 
-  // Update announcement
   async update(id: string, updates: AnnouncementUpdate): Promise<Announcement> {
     const { data, error } = await supabase
       .from('announcements')
@@ -71,46 +73,32 @@ export const announcementsApi = {
       .select()
       .single()
     
-    if (error) {
-      console.error('Error updating announcement:', error)
-      throw error
-    }
-    
+    if (error) handleError(error, 'updating announcement')
     return data
   },
 
-  // Delete announcement
   async delete(id: string): Promise<void> {
     const { error } = await supabase
       .from('announcements')
       .delete()
       .eq('id', id)
     
-    if (error) {
-      console.error('Error deleting announcement:', error)
-      throw error
-    }
+    if (error) handleError(error, 'deleting announcement')
   }
 }
 
 // Team Members API
 export const teamMembersApi = {
-  // Get all team members
   async getAll(): Promise<TeamMember[]> {
     const { data, error } = await supabase
       .from('team_members')
       .select('*')
       .order('created_at', { ascending: false })
     
-    if (error) {
-      console.error('Error fetching team members:', error)
-      throw error
-    }
-    
+    if (error) handleError(error, 'fetching team members')
     return data || []
   },
 
-  // Get team member by ID
   async getById(id: string): Promise<TeamMember | null> {
     const { data, error } = await supabase
       .from('team_members')
@@ -118,15 +106,10 @@ export const teamMembersApi = {
       .eq('id', id)
       .single()
     
-    if (error) {
-      console.error('Error fetching team member:', error)
-      return null
-    }
-    
+    if (error) handleError(error, 'fetching team member')
     return data
   },
 
-  // Create new team member
   async create(member: TeamMemberInsert): Promise<TeamMember> {
     const { data, error } = await supabase
       .from('team_members')
@@ -134,15 +117,10 @@ export const teamMembersApi = {
       .select()
       .single()
     
-    if (error) {
-      console.error('Error creating team member:', error)
-      throw error
-    }
-    
+    if (error) handleError(error, 'creating team member')
     return data
   },
 
-  // Update team member
   async update(id: string, updates: TeamMemberUpdate): Promise<TeamMember> {
     const { data, error } = await supabase
       .from('team_members')
@@ -151,46 +129,32 @@ export const teamMembersApi = {
       .select()
       .single()
     
-    if (error) {
-      console.error('Error updating team member:', error)
-      throw error
-    }
-    
+    if (error) handleError(error, 'updating team member')
     return data
   },
 
-  // Delete team member
   async delete(id: string): Promise<void> {
     const { error } = await supabase
       .from('team_members')
       .delete()
       .eq('id', id)
     
-    if (error) {
-      console.error('Error deleting team member:', error)
-      throw error
-    }
+    if (error) handleError(error, 'deleting team member')
   }
 }
 
 // Projects API
 export const projectsApi = {
-  // Get all projects
   async getAll(): Promise<Project[]> {
     const { data, error } = await supabase
       .from('projects')
       .select('*')
       .order('created_at', { ascending: false })
     
-    if (error) {
-      console.error('Error fetching projects:', error)
-      throw error
-    }
-    
+    if (error) handleError(error, 'fetching projects')
     return data || []
   },
 
-  // Get project by ID
   async getById(id: string): Promise<Project | null> {
     const { data, error } = await supabase
       .from('projects')
@@ -198,15 +162,10 @@ export const projectsApi = {
       .eq('id', id)
       .single()
     
-    if (error) {
-      console.error('Error fetching project:', error)
-      return null
-    }
-    
+    if (error) handleError(error, 'fetching project')
     return data
   },
 
-  // Create new project
   async create(project: ProjectInsert): Promise<Project> {
     const { data, error } = await supabase
       .from('projects')
@@ -214,15 +173,10 @@ export const projectsApi = {
       .select()
       .single()
     
-    if (error) {
-      console.error('Error creating project:', error)
-      throw error
-    }
-    
+    if (error) handleError(error, 'creating project')
     return data
   },
 
-  // Update project
   async update(id: string, updates: ProjectUpdate): Promise<Project> {
     const { data, error } = await supabase
       .from('projects')
@@ -231,112 +185,192 @@ export const projectsApi = {
       .select()
       .single()
     
-    if (error) {
-      console.error('Error updating project:', error)
-      throw error
-    }
-    
+    if (error) handleError(error, 'updating project')
     return data
   },
 
-  // Delete project
   async delete(id: string): Promise<void> {
     const { error } = await supabase
       .from('projects')
       .delete()
       .eq('id', id)
     
-    if (error) {
-      console.error('Error deleting project:', error)
-      throw error
-    }
+    if (error) handleError(error, 'deleting project')
   }
 }
 
-// Utility functions for data transformation
-export const transformAnnouncement = {
-  toDb: (announcement: any): AnnouncementInsert => ({
-    title: announcement.title,
-    content: announcement.content,
-    type: announcement.type,
-    priority: announcement.priority,
-    publish_date: announcement.publishDate,
-    expiry_date: announcement.expiryDate || null,
-    is_active: announcement.isActive,
-    tags: announcement.tags || []
-  }),
-  
-  fromDb: (announcement: Announcement): any => ({
-    id: announcement.id,
-    title: announcement.title,
-    content: announcement.content,
-    type: announcement.type,
-    priority: announcement.priority,
-    publishDate: announcement.publish_date,
-    expiryDate: announcement.expiry_date,
-    isActive: announcement.is_active,
-    tags: announcement.tags
-  })
+// Research Papers API
+export const researchPapersApi = {
+  async getAll(): Promise<ResearchPaper[]> {
+    const { data, error } = await supabase
+      .from('research_papers')
+      .select('*')
+      .order('year', { ascending: false })
+    
+    if (error) handleError(error, 'fetching research papers')
+    return data || []
+  },
+
+  async getById(id: string): Promise<ResearchPaper | null> {
+    const { data, error } = await supabase
+      .from('research_papers')
+      .select('*')
+      .eq('id', id)
+      .single()
+    
+    if (error) handleError(error, 'fetching research paper')
+    return data
+  },
+
+  async create(paper: ResearchPaperInsert): Promise<ResearchPaper> {
+    const { data, error } = await supabase
+      .from('research_papers')
+      .insert(paper)
+      .select()
+      .single()
+    
+    if (error) handleError(error, 'creating research paper')
+    return data
+  },
+
+  async update(id: string, updates: ResearchPaperUpdate): Promise<ResearchPaper> {
+    const { data, error } = await supabase
+      .from('research_papers')
+      .update({ ...updates, updated_at: new Date().toISOString() })
+      .eq('id', id)
+      .select()
+      .single()
+    
+    if (error) handleError(error, 'updating research paper')
+    return data
+  },
+
+  async delete(id: string): Promise<void> {
+    const { error } = await supabase
+      .from('research_papers')
+      .delete()
+      .eq('id', id)
+    
+    if (error) handleError(error, 'deleting research paper')
+  }
 }
 
-export const transformTeamMember = {
-  toDb: (member: any): TeamMemberInsert => ({
-    name: member.name,
-    role: member.role,
-    category: member.category,
-    email: member.email,
-    phone: member.phone || null,
-    specialization: member.specialization,
-    join_date: member.joinDate,
-    graduation_date: member.graduationDate || null,
-    image_url: member.imageUrl || null,
-    bio: member.bio || null,
-    is_alumni: member.isAlumni,
-    current_position: member.currentPosition || null
-  }),
-  
-  fromDb: (member: TeamMember): any => ({
-    id: member.id,
-    name: member.name,
-    role: member.role,
-    category: member.category,
-    email: member.email,
-    phone: member.phone,
-    specialization: member.specialization,
-    joinDate: member.join_date,
-    graduationDate: member.graduation_date,
-    imageUrl: member.image_url,
-    bio: member.bio,
-    isAlumni: member.is_alumni,
-    currentPosition: member.current_position
-  })
+// Gallery Photos API
+export const galleryApi = {
+  async getAll(): Promise<GalleryPhoto[]> {
+    const { data, error } = await supabase
+      .from('gallery_photos')
+      .select('*')
+      .order('created_at', { ascending: false })
+    
+    if (error) handleError(error, 'fetching gallery photos')
+    return data || []
+  },
+
+  async getById(id: string): Promise<GalleryPhoto | null> {
+    const { data, error } = await supabase
+      .from('gallery_photos')
+      .select('*')
+      .eq('id', id)
+      .single()
+    
+    if (error) handleError(error, 'fetching gallery photo')
+    return data
+  },
+
+  async create(photo: GalleryPhotoInsert): Promise<GalleryPhoto> {
+    const { data, error } = await supabase
+      .from('gallery_photos')
+      .insert(photo)
+      .select()
+      .single()
+    
+    if (error) handleError(error, 'creating gallery photo')
+    return data
+  },
+
+  async update(id: string, updates: GalleryPhotoUpdate): Promise<GalleryPhoto> {
+    const { data, error } = await supabase
+      .from('gallery_photos')
+      .update({ ...updates, updated_at: new Date().toISOString() })
+      .eq('id', id)
+      .select()
+      .single()
+    
+    if (error) handleError(error, 'updating gallery photo')
+    return data
+  },
+
+  async delete(id: string): Promise<void> {
+    const { error } = await supabase
+      .from('gallery_photos')
+      .delete()
+      .eq('id', id)
+    
+    if (error) handleError(error, 'deleting gallery photo')
+  }
 }
 
-export const transformProject = {
-  toDb: (project: any): ProjectInsert => ({
-    title: project.title,
-    description: project.description,
-    status: project.status,
-    lead: project.lead,
-    start_date: project.startDate,
-    end_date: project.endDate || null,
-    category: project.category,
-    tags: project.tags || [],
-    funding: project.funding || null,
-    collaborators: project.collaborators || []
-  }),
-  
-  fromDb: (project: Project): any => ({
-    id: project.id,
-    title: project.title,
-    description: project.description,
-    status: project.status,
-    lead: project.lead,
-    startDate: project.start_date,
-    endDate: project.end_date,
-    category: project.category,
-    tags: project.tags,
-    funding: project.funding,
-    collaborators: project.collaborators
-  })
+// Achievements API
+export const achievementsApi = {
+  async getAll(): Promise<Achievement[]> {
+    const { data, error } = await supabase
+      .from('achievements')
+      .select('*')
+      .order('date', { ascending: false })
+    
+    if (error) handleError(error, 'fetching achievements')
+    return data || []
+  },
+
+  async getById(id: string): Promise<Achievement | null> {
+    const { data, error } = await supabase
+      .from('achievements')
+      .select('*')
+      .eq('id', id)
+      .single()
+    
+    if (error) handleError(error, 'fetching achievement')
+    return data
+  },
+
+  async create(achievement: AchievementInsert): Promise<Achievement> {
+    const { data, error } = await supabase
+      .from('achievements')
+      .insert(achievement)
+      .select()
+      .single()
+    
+    if (error) handleError(error, 'creating achievement')
+    return data
+  },
+
+  async update(id: string, updates: AchievementUpdate): Promise<Achievement> {
+    const { data, error } = await supabase
+      .from('achievements')
+      .update({ ...updates, updated_at: new Date().toISOString() })
+      .eq('id', id)
+      .select()
+      .single()
+    
+    if (error) handleError(error, 'updating achievement')
+    return data
+  },
+
+  async delete(id: string): Promise<void> {
+    const { error } = await supabase
+      .from('achievements')
+      .delete()
+      .eq('id', id)
+    
+    if (error) handleError(error, 'deleting achievement')
+  }
 }
+
+// Export types for use in components
+export type { Announcement, AnnouncementInsert, AnnouncementUpdate }
+export type { TeamMember, TeamMemberInsert, TeamMemberUpdate }
+export type { Project, ProjectInsert, ProjectUpdate }
+export type { ResearchPaper, ResearchPaperInsert, ResearchPaperUpdate }
+export type { GalleryPhoto, GalleryPhotoInsert, GalleryPhotoUpdate }
+export type { Achievement, AchievementInsert, AchievementUpdate }

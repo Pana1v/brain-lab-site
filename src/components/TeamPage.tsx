@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { Plus, CreditCard as Edit2, Trash2, Save, X, Mail, Phone, MapPin, GraduationCap, Award, Users, User, Calendar } from 'lucide-react';
+import { Plus, Edit2, Trash2, Save, X, Mail, Phone, Calendar, Users, User, Award, GraduationCap } from 'lucide-react';
+import { supabase } from '../lib/supabase';
 
 interface TeamMember {
   id: string;
@@ -40,98 +41,98 @@ const TeamPage: React.FC<{ isAuthenticated: boolean }> = ({ isAuthenticated }) =
 
   // Initialize with Dr. Atul Thakur as lab director
   useEffect(() => {
-    const savedMembers = localStorage.getItem('brainlab-team');
-    if (savedMembers) {
-      setMembers(JSON.parse(savedMembers));
-    } else {
-      // Initialize with lab director and sample members
-      const initialMembers: TeamMember[] = [
-        {
-          id: '1',
-          name: 'Dr. Atul Thakur',
-          role: 'Lab Director & Principal Investigator',
-          category: 'faculty',
-          email: 'athakur@iitp.ac.in',
-          phone: '+91-611-523-3158',
-          specialization: 'Bio-inspired Robotics, Microrobotics, Machine Learning',
-          joinDate: '2012-09-01',
-          imageUrl: 'https://www.iitp.ac.in/~athakur/Image.jpg',
-          bio: 'Dr. Atul Thakur leads the BRAIn Lab with extensive expertise in artificial intelligence, machine learning, and robotics. He specializes in bio-inspired robotics, microrobotics, and machine learning applications in robotics.',
-          isAlumni: false
-        },
-        {
-          id: '2',
-          name: 'Pritam Ojha',
-          role: 'PhD Student',
-          category: 'phd',
-          email: 'pritam.ojha@iitp.ac.in',
-          specialization: 'Anguilliform-inspired Robot Motion Planning',
-          joinDate: '2020-07-01',
-          bio: 'Working on trajectory planning and obstacle avoidance for fish-inspired underwater robots.',
-          isAlumni: false
-        },
-        {
-          id: '3',
-          name: 'Yuvaraj Kamble',
-          role: 'PhD Student',
-          category: 'phd',
-          email: 'yuvaraj.kamble@iitp.ac.in',
-          specialization: 'Microrobotics and Cell Manipulation',
-          joinDate: '2021-01-15',
-          bio: 'Research focus on magnetic microrobots for biological cell manipulation and mechanophenotyping.',
-          isAlumni: false
-        },
-        {
-          id: '4',
-          name: 'Dr. Dharmveer Agarwal',
-          role: 'Former PhD Student',
-          category: 'phd',
-          email: 'dharmveer.agarwal@alumni.iitp.ac.in',
-          specialization: 'Robotic Nonprehensile Magnetic Micromanipulation',
-          joinDate: '2018-08-01',
-          graduationDate: '2024-03-15',
-          bio: 'Completed PhD on robotic nonprehensile magnetic micromanipulation of large microscopic biological objects.',
-          isAlumni: true,
-          currentPosition: 'Research Scientist at DRDO'
-        },
-        {
-          id: '5',
-          name: 'Dr. Aditi Raj',
-          role: 'Former PhD Student',
-          category: 'phd',
-          email: 'aditi.raj@alumni.iitp.ac.in',
-          specialization: 'Underwater Robot Trajectory Planning',
-          joinDate: '2015-07-01',
-          graduationDate: '2019-12-20',
-          bio: 'PhD thesis on trajectory planning for underwater anguilliform-inspired robots operating in presence of ambient flow.',
-          isAlumni: true,
-          currentPosition: 'Assistant Professor at NIT Silchar'
-        }
-      ];
-      setMembers(initialMembers);
-      localStorage.setItem('brainlab-team', JSON.stringify(initialMembers));
+    // Fetch team members from Supabase
+    async function fetchMembers() {
+      const { data, error } = await supabase
+        .from('team_members')
+        .select('*')
+        .order('created_at', { ascending: true });
+
+      if (error) {
+        console.error('Error fetching team members:', error);
+        return;
+      }
+
+      if (data) {
+        setMembers(data.map(member => ({
+          ...member,
+          id: member.id,
+          joinDate: member.join_date,
+          graduationDate: member.graduation_date,
+          imageUrl: member.image_url,
+          isAlumni: member.is_alumni,
+          currentPosition: member.current_position
+        })));
+      }
     }
+
+    fetchMembers();
   }, []);
 
-  const saveMembers = (updatedMembers: TeamMember[]) => {
-    setMembers(updatedMembers);
-    localStorage.setItem('brainlab-team', JSON.stringify(updatedMembers));
+  const saveMembers = async (member: Omit<TeamMember, 'id'>) => {
+    const { data, error } = await supabase
+      .from('team_members')
+      .insert({
+        name: member.name,
+        role: member.role,
+        category: member.category,
+        email: member.email,
+        phone: member.phone,
+        specialization: member.specialization,
+        join_date: member.joinDate,
+        graduation_date: member.graduationDate,
+        image_url: member.imageUrl,
+        bio: member.bio,
+        is_alumni: member.isAlumni,
+        current_position: member.currentPosition
+      })
+      .select()
+      .single();
+
+    if (error) {
+      console.error('Error saving team member:', error);
+      return null;
+    }
+
+    return data;
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    
     if (editingMember) {
-      const updatedMembers = members.map(m => 
-        m.id === editingMember.id ? { ...formData, id: editingMember.id } : m
-      );
-      saveMembers(updatedMembers);
+      const { data, error } = await supabase
+        .from('team_members')
+        .update({
+          name: formData.name,
+          role: formData.role,
+          category: formData.category,
+          email: formData.email,
+          phone: formData.phone,
+          specialization: formData.specialization,
+          join_date: formData.joinDate,
+          graduation_date: formData.graduationDate,
+          image_url: formData.imageUrl,
+          bio: formData.bio,
+          is_alumni: formData.isAlumni,
+          current_position: formData.currentPosition
+        })
+        .eq('id', editingMember.id)
+        .select()
+        .single();
+
+      if (error) {
+        console.error('Error updating team member:', error);
+        return;
+      }
+
+      setMembers(members.map(m => m.id === editingMember.id ? { ...m, ...data } : m));
       setEditingMember(null);
     } else {
-      const newMember: TeamMember = {
-        ...formData,
-        id: Date.now().toString()
-      };
-      saveMembers([...members, newMember]);
+      const data = await saveMembers(formData);
+      if (data) {
+        setMembers([...members, { ...formData, id: data.id }]);
+      }
     }
     resetForm();
     setShowForm(false);
@@ -173,10 +174,19 @@ const TeamPage: React.FC<{ isAuthenticated: boolean }> = ({ isAuthenticated }) =
     setShowForm(true);
   };
 
-  const handleDelete = (id: string) => {
+  const handleDelete = async (id: string) => {
     if (confirm('Are you sure you want to remove this team member?')) {
-      const updatedMembers = members.filter(m => m.id !== id);
-      saveMembers(updatedMembers);
+      const { error } = await supabase
+        .from('team_members')
+        .delete()
+        .eq('id', id);
+
+      if (error) {
+        console.error('Error deleting team member:', error);
+        return;
+      }
+
+      setMembers(members.filter(m => m.id !== id));
     }
   };
 

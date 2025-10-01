@@ -1,116 +1,97 @@
 import React, { useState, useEffect } from 'react';
-import { Plus, Edit2, Trash2, Save, X, Calendar, Tag, AlertCircle, Megaphone, Users, Briefcase } from 'lucide-react';
-
-interface Announcement {
-  id: string;
-  title: string;
-  content: string;
-  type: 'opening' | 'news' | 'event' | 'deadline';
-  priority: 'low' | 'medium' | 'high';
-  publishDate: string;
-  expiryDate?: string;
-  isActive: boolean;
-  tags: string[];
-}
+import { Plus, Edit2, Trash2, Save, X, Calendar, AlertCircle, Megaphone, Briefcase } from 'lucide-react';
+import { announcementsApi, type Announcement } from '../lib/database';
 
 const AnnouncementsPage: React.FC<{ isAuthenticated: boolean }> = ({ isAuthenticated }) => {
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
   const [showForm, setShowForm] = useState(false);
   const [editingAnnouncement, setEditingAnnouncement] = useState<Announcement | null>(null);
   const [selectedType, setSelectedType] = useState<string>('all');
-  const [formData, setFormData] = useState<Omit<Announcement, 'id'>>({
+  const [formData, setFormData] = useState({
     title: '',
     content: '',
-    type: 'news',
-    priority: 'medium',
-    publishDate: new Date().toISOString().split('T')[0],
-    expiryDate: '',
-    isActive: true,
-    tags: []
+    type: 'news' as 'opening' | 'news' | 'event' | 'deadline',
+    priority: 'medium' as 'low' | 'medium' | 'high',
+    publish_date: new Date().toISOString().split('T')[0],
+    expiry_date: '',
+    is_active: true,
+    tags: [] as string[]
   });
   const [tagInput, setTagInput] = useState('');
 
   useEffect(() => {
-    const savedAnnouncements = localStorage.getItem('brainlab-announcements');
-    if (savedAnnouncements) {
-      setAnnouncements(JSON.parse(savedAnnouncements));
-    } else {
-      // Initialize with sample announcements
-      const sampleAnnouncements: Announcement[] = [
-        {
-          id: '1',
-          title: 'PhD Position Available - Bio-inspired Robotics',
-          content: 'We are seeking a motivated PhD candidate to work on bio-inspired robotics research. The position involves developing novel algorithms for robot locomotion inspired by biological systems. Candidates should have a strong background in robotics, control systems, or related fields.',
-          type: 'opening',
-          priority: 'high',
-          publishDate: '2025-01-01',
-          expiryDate: '2025-03-31',
-          isActive: true,
-          tags: ['PhD', 'Robotics', 'Bio-inspired', 'Research']
-        },
-        {
-          id: '2',
-          title: 'Research Paper Published in IEEE RA-L',
-          content: 'Our latest research on magnetic microrobot manipulation has been published in IEEE Robotics and Automation Letters. The paper presents novel techniques for precise manipulation of biological cells using magnetic microrobots.',
-          type: 'news',
-          priority: 'medium',
-          publishDate: '2024-12-15',
-          isActive: true,
-          tags: ['Publication', 'Microrobotics', 'IEEE']
-        },
-        {
-          id: '3',
-          title: 'Internship Opportunities - Summer 2025',
-          content: 'BRAIn Lab is offering summer internship positions for undergraduate students interested in AI and robotics research. Interns will work on cutting-edge projects in machine learning, computer vision, and robotic systems.',
-          type: 'opening',
-          priority: 'medium',
-          publishDate: '2025-01-10',
-          expiryDate: '2025-04-30',
-          isActive: true,
-          tags: ['Internship', 'Summer', 'Undergraduate', 'AI', 'Robotics']
-        }
-      ];
-      setAnnouncements(sampleAnnouncements);
-      localStorage.setItem('brainlab-announcements', JSON.stringify(sampleAnnouncements));
+    async function fetchAnnouncements() {
+      try {
+        const data = await announcementsApi.getAll();
+        setAnnouncements(data);
+      } catch (error) {
+        console.error('Error fetching announcements:', error);
+      }
     }
+    fetchAnnouncements();
   }, []);
 
-  const saveAnnouncements = (updatedAnnouncements: Announcement[]) => {
-    setAnnouncements(updatedAnnouncements);
-    localStorage.setItem('brainlab-announcements', JSON.stringify(updatedAnnouncements));
-  };
-
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const tags = tagInput.split(',').map(tag => tag.trim()).filter(tag => tag.length > 0);
     
-    if (editingAnnouncement) {
-      const updatedAnnouncements = announcements.map(a => 
-        a.id === editingAnnouncement.id ? { ...formData, tags, id: editingAnnouncement.id } : a
-      );
-      saveAnnouncements(updatedAnnouncements);
-      setEditingAnnouncement(null);
-    } else {
-      const newAnnouncement: Announcement = {
-        ...formData,
-        tags,
-        id: Date.now().toString()
-      };
-      saveAnnouncements([...announcements, newAnnouncement]);
+    try {
+      if (editingAnnouncement) {
+        const updated = await announcementsApi.update(editingAnnouncement.id, {
+          title: formData.title,
+          content: formData.content,
+          type: formData.type,
+          priority: formData.priority,
+          publish_date: formData.publish_date,
+          expiry_date: formData.expiry_date || null,
+          is_active: formData.is_active,
+          tags: tags
+        });
+        setAnnouncements(announcements.map(a => a.id === editingAnnouncement.id ? updated : a));
+        setEditingAnnouncement(null);
+      } else {
+        const created = await announcementsApi.create({
+          title: formData.title,
+          content: formData.content,
+          type: formData.type,
+          priority: formData.priority,
+          publish_date: formData.publish_date,
+          expiry_date: formData.expiry_date || null,
+          is_active: formData.is_active,
+          tags: tags
+        });
+        setAnnouncements([created, ...announcements]);
+      }
+      resetForm();
+      setShowForm(false);
+    } catch (error) {
+      console.error('Error saving announcement:', error);
     }
-    
+  };
+
+  const handleDelete = async (id: string) => {
+    if (confirm('Are you sure you want to delete this announcement?')) {
+      try {
+        await announcementsApi.delete(id);
+        setAnnouncements(announcements.filter(a => a.id !== id));
+      } catch (error) {
+        console.error('Error deleting announcement:', error);
+      }
+    }
+  };
+
+  const resetForm = () => {
     setFormData({
       title: '',
       content: '',
       type: 'news',
       priority: 'medium',
-      publishDate: new Date().toISOString().split('T')[0],
-      expiryDate: '',
-      isActive: true,
+      publish_date: new Date().toISOString().split('T')[0],
+      expiry_date: '',
+      is_active: true,
       tags: []
     });
     setTagInput('');
-    setShowForm(false);
   };
 
   const handleEdit = (announcement: Announcement) => {
@@ -120,27 +101,27 @@ const AnnouncementsPage: React.FC<{ isAuthenticated: boolean }> = ({ isAuthentic
       content: announcement.content,
       type: announcement.type,
       priority: announcement.priority,
-      publishDate: announcement.publishDate,
-      expiryDate: announcement.expiryDate || '',
-      isActive: announcement.isActive,
+      publish_date: announcement.publish_date,
+      expiry_date: announcement.expiry_date || '',
+      is_active: announcement.is_active,
       tags: announcement.tags
     });
     setTagInput(announcement.tags.join(', '));
     setShowForm(true);
   };
 
-  const handleDelete = (id: string) => {
-    if (confirm('Are you sure you want to delete this announcement?')) {
-      const updatedAnnouncements = announcements.filter(a => a.id !== id);
-      saveAnnouncements(updatedAnnouncements);
+  const toggleActive = async (id: string) => {
+    try {
+      const announcement = announcements.find(a => a.id === id);
+      if (announcement) {
+        const updated = await announcementsApi.update(id, {
+          is_active: !announcement.is_active
+        });
+        setAnnouncements(announcements.map(a => a.id === id ? updated : a));
+      }
+    } catch (error) {
+      console.error('Error toggling announcement status:', error);
     }
-  };
-
-  const toggleActive = (id: string) => {
-    const updatedAnnouncements = announcements.map(a => 
-      a.id === id ? { ...a, isActive: !a.isActive } : a
-    );
-    saveAnnouncements(updatedAnnouncements);
   };
 
   const getTypeColor = (type: string) => {
@@ -184,14 +165,14 @@ const AnnouncementsPage: React.FC<{ isAuthenticated: boolean }> = ({ isAuthentic
     ? announcements 
     : announcements.filter(a => a.type === selectedType);
 
-  const activeAnnouncements = filteredAnnouncements.filter(a => a.isActive);
+  const activeAnnouncements = filteredAnnouncements.filter(a => a.is_active);
   const sortedAnnouncements = activeAnnouncements.sort((a, b) => {
     // Sort by priority first, then by publish date
     const priorityOrder = { high: 3, medium: 2, low: 1 };
     if (priorityOrder[a.priority as keyof typeof priorityOrder] !== priorityOrder[b.priority as keyof typeof priorityOrder]) {
       return priorityOrder[b.priority as keyof typeof priorityOrder] - priorityOrder[a.priority as keyof typeof priorityOrder];
     }
-    return new Date(b.publishDate).getTime() - new Date(a.publishDate).getTime();
+    return new Date(b.publish_date).getTime() - new Date(a.publish_date).getTime();
   });
 
   return (
@@ -212,9 +193,9 @@ const AnnouncementsPage: React.FC<{ isAuthenticated: boolean }> = ({ isAuthentic
                   content: '',
                   type: 'news',
                   priority: 'medium',
-                  publishDate: new Date().toISOString().split('T')[0],
-                  expiryDate: '',
-                  isActive: true,
+                  publish_date: new Date().toISOString().split('T')[0],
+                  expiry_date: '',
+                  is_active: true,
                   tags: []
                 });
                 setTagInput('');
@@ -335,8 +316,8 @@ const AnnouncementsPage: React.FC<{ isAuthenticated: boolean }> = ({ isAuthentic
                       </label>
                       <input
                         type="date"
-                        value={formData.publishDate}
-                        onChange={(e) => setFormData({...formData, publishDate: e.target.value})}
+                        value={formData.publish_date}
+                        onChange={(e) => setFormData({...formData, publish_date: e.target.value})}
                         className="w-full border border-gray-300 rounded-lg px-4 py-3 focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                         required
                       />
@@ -349,8 +330,8 @@ const AnnouncementsPage: React.FC<{ isAuthenticated: boolean }> = ({ isAuthentic
                     </label>
                     <input
                       type="date"
-                      value={formData.expiryDate}
-                      onChange={(e) => setFormData({...formData, expiryDate: e.target.value})}
+                      value={formData.expiry_date}
+                      onChange={(e) => setFormData({...formData, expiry_date: e.target.value})}
                       className="w-full border border-gray-300 rounded-lg px-4 py-3 focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                     />
                   </div>
@@ -372,8 +353,8 @@ const AnnouncementsPage: React.FC<{ isAuthenticated: boolean }> = ({ isAuthentic
                     <input
                       type="checkbox"
                       id="isActive"
-                      checked={formData.isActive}
-                      onChange={(e) => setFormData({...formData, isActive: e.target.checked})}
+                      checked={formData.is_active}
+                      onChange={(e) => setFormData({...formData, is_active: e.target.checked})}
                       className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
                     />
                     <label htmlFor="isActive" className="text-sm font-medium text-gray-700">
@@ -407,7 +388,7 @@ const AnnouncementsPage: React.FC<{ isAuthenticated: boolean }> = ({ isAuthentic
         <div className="space-y-6">
           {sortedAnnouncements.map((announcement) => {
             const TypeIcon = getTypeIcon(announcement.type);
-            const isExpired = announcement.expiryDate && new Date(announcement.expiryDate) < new Date();
+            const isExpired = announcement.expiry_date && new Date(announcement.expiry_date) < new Date();
             
             return (
               <div key={announcement.id} className={`bg-white rounded-xl shadow-lg hover:shadow-xl transition-all duration-300 border border-gray-100 ${isExpired ? 'opacity-75' : ''}`}>
@@ -439,12 +420,12 @@ const AnnouncementsPage: React.FC<{ isAuthenticated: boolean }> = ({ isAuthentic
                         <button
                           onClick={() => toggleActive(announcement.id)}
                           className={`px-3 py-1 rounded-lg text-sm font-medium transition-colors ${
-                            announcement.isActive
+                            announcement.is_active
                               ? 'bg-green-100 text-green-800 hover:bg-green-200'
                               : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
                           }`}
                         >
-                          {announcement.isActive ? 'Active' : 'Inactive'}
+                          {announcement.is_active ? 'Active' : 'Inactive'}
                         </button>
                         <button
                           onClick={() => handleEdit(announcement)}
@@ -475,12 +456,12 @@ const AnnouncementsPage: React.FC<{ isAuthenticated: boolean }> = ({ isAuthentic
                     <div className="flex items-center space-x-4 text-sm text-gray-500">
                       <div className="flex items-center space-x-1">
                         <Calendar className="w-4 h-4" />
-                        <span>Published: {new Date(announcement.publishDate).toLocaleDateString()}</span>
+                        <span>Published: {new Date(announcement.publish_date).toLocaleDateString()}</span>
                       </div>
-                      {announcement.expiryDate && (
+                      {announcement.expiry_date && (
                         <div className="flex items-center space-x-1">
                           <AlertCircle className="w-4 h-4" />
-                          <span>Expires: {new Date(announcement.expiryDate).toLocaleDateString()}</span>
+                          <span>Expires: {new Date(announcement.expiry_date).toLocaleDateString()}</span>
                         </div>
                       )}
                     </div>

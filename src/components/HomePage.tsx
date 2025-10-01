@@ -1,15 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { User, Mail, Phone, MapPin, Award, Users, Beaker, Target, BookOpen, ExternalLink, Plus, Edit2, Trash2, Save, X } from 'lucide-react';
-
-interface ResearchPaper {
-  id: string;
-  title: string;
-  journal: string;
-  year: string;
-  authors: string;
-  doi: string;
-  featured: boolean;
-}
+import { Mail, MapPin, Award, Users, Beaker, Target, BookOpen, ExternalLink, Plus, Edit2, Trash2, Save, X } from 'lucide-react';
+import { researchPapersApi, type ResearchPaper } from '../lib/database';
 
 interface HomePageProps {
   isAuthenticated?: boolean;
@@ -19,7 +10,7 @@ const HomePage: React.FC<HomePageProps> = ({ isAuthenticated = false }) => {
   const [papers, setPapers] = useState<ResearchPaper[]>([]);
   const [showPaperForm, setShowPaperForm] = useState(false);
   const [editingPaper, setEditingPaper] = useState<ResearchPaper | null>(null);
-  const [paperFormData, setPaperFormData] = useState<Omit<ResearchPaper, 'id'>>({
+  const [paperFormData, setPaperFormData] = useState({
     title: '',
     journal: '',
     year: '',
@@ -47,76 +38,47 @@ const HomePage: React.FC<HomePageProps> = ({ isAuthenticated = false }) => {
   ];
 
   useEffect(() => {
-    const savedPapers = localStorage.getItem('brainlab-papers');
-    if (savedPapers) {
-      setPapers(JSON.parse(savedPapers));
-    } else {
-      // Initialize with sample papers
-      const initialPapers: ResearchPaper[] = [
-        {
-          id: '1',
-          title: "Minimally invasive microrobotic system for mechanophenotyping of live zebrafish embryos",
-          journal: "Journal of Micro-Bio Robotics",
-          year: "2025",
-          authors: "Kamble, Y., Raj, A. & Thakur, A.",
-          doi: "10.1007/s12213-025-00186-3",
-          featured: true
-        },
-        {
-          id: '2',
-          title: "Gait Parameter Tuning Using Bayesian Optimization for an Alligator Inspired Amphibious Robot",
-          journal: "Defence Science Journal",
-          year: "2023",
-          authors: "Thakur, A.",
-          doi: "10.14429/dsj.73.18315",
-          featured: true
-        },
-        {
-          id: '3',
-          title: "Deep learning the sound of boiling for advance prediction of boiling crisis",
-          journal: "Cell Reports Physical Science",
-          year: "2021",
-          authors: "Sinha, K. N. R., Kumar, V., Kumar, N., Thakur, A., Raj, R.",
-          doi: "10.1016/j.xcrp.2021.100382",
-          featured: true
-        },
-        {
-          id: '4',
-          title: "Fish-inspired robots: design, sensing, actuation, and autonomy—a review of research",
-          journal: "Bioinspiration & Biomimetics",
-          year: "2016",
-          authors: "Raj, A., and Thakur, A.",
-          doi: "10.1088/1748-3190/11/3/031001",
-          featured: true
-        }
-      ];
-      setPapers(initialPapers);
-      localStorage.setItem('brainlab-papers', JSON.stringify(initialPapers));
+    async function fetchPapers() {
+      try {
+        const data = await researchPapersApi.getAll();
+        setPapers(data);
+      } catch (error) {
+        console.error('Error fetching research papers:', error);
+      }
     }
+    fetchPapers();
   }, []);
 
-  const savePapers = (updatedPapers: ResearchPaper[]) => {
-    setPapers(updatedPapers);
-    localStorage.setItem('brainlab-papers', JSON.stringify(updatedPapers));
-  };
-
-  const handlePaperSubmit = (e: React.FormEvent) => {
+  const handlePaperSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (editingPaper) {
-      const updatedPapers = papers.map(p => 
-        p.id === editingPaper.id ? { ...paperFormData, id: editingPaper.id } : p
-      );
-      savePapers(updatedPapers);
-      setEditingPaper(null);
-    } else {
-      const newPaper: ResearchPaper = {
-        ...paperFormData,
-        id: Date.now().toString()
-      };
-      savePapers([...papers, newPaper]);
+    try {
+      if (editingPaper) {
+        const updated = await researchPapersApi.update(editingPaper.id, {
+          title: paperFormData.title,
+          journal: paperFormData.journal,
+          year: paperFormData.year,
+          authors: paperFormData.authors,
+          doi: paperFormData.doi,
+          featured: paperFormData.featured
+        });
+        setPapers(papers.map(p => p.id === editingPaper.id ? updated : p));
+        setEditingPaper(null);
+      } else {
+        const created = await researchPapersApi.create({
+          title: paperFormData.title,
+          journal: paperFormData.journal,
+          year: paperFormData.year,
+          authors: paperFormData.authors,
+          doi: paperFormData.doi,
+          featured: paperFormData.featured
+        });
+        setPapers([created, ...papers]);
+      }
+      resetPaperForm();
+      setShowPaperForm(false);
+    } catch (error) {
+      console.error('Error saving research paper:', error);
     }
-    resetPaperForm();
-    setShowPaperForm(false);
   };
 
   const resetPaperForm = () => {
@@ -143,18 +105,29 @@ const HomePage: React.FC<HomePageProps> = ({ isAuthenticated = false }) => {
     setShowPaperForm(true);
   };
 
-  const handleDeletePaper = (id: string) => {
+  const handleDeletePaper = async (id: string) => {
     if (confirm('Are you sure you want to delete this paper?')) {
-      const updatedPapers = papers.filter(p => p.id !== id);
-      savePapers(updatedPapers);
+      try {
+        await researchPapersApi.delete(id);
+        setPapers(papers.filter(p => p.id !== id));
+      } catch (error) {
+        console.error('Error deleting research paper:', error);
+      }
     }
   };
 
-  const toggleFeatured = (id: string) => {
-    const updatedPapers = papers.map(p => 
-      p.id === id ? { ...p, featured: !p.featured } : p
-    );
-    savePapers(updatedPapers);
+  const toggleFeatured = async (id: string) => {
+    try {
+      const paper = papers.find(p => p.id === id);
+      if (paper) {
+        const updated = await researchPapersApi.update(id, {
+          featured: !paper.featured
+        });
+        setPapers(papers.map(p => p.id === id ? updated : p));
+      }
+    } catch (error) {
+      console.error('Error toggling featured status:', error);
+    }
   };
 
   const featuredPapers = papers.filter(p => p.featured).slice(0, 4);
@@ -372,7 +345,7 @@ const HomePage: React.FC<HomePageProps> = ({ isAuthenticated = false }) => {
           )}
 
           <div className="grid md:grid-cols-2 gap-8">
-            {featuredPapers.map((paper, index) => (
+            {featuredPapers.map((paper) => (
               <div key={paper.id} className="bg-white rounded-xl p-6 shadow-lg hover:shadow-xl transition-all duration-300 border border-gray-100">
                 <div className="flex items-start justify-between mb-4">
                   <div className="flex items-start space-x-3 flex-1">

@@ -1,21 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { Upload, X, Image as ImageIcon, Calendar, Tag, Eye, Filter } from 'lucide-react';
-
-interface Photo {
-  id: string;
-  url: string;
-  title: string;
-  description: string;
-  category: string;
-  uploadDate: string;
-  tags: string[];
-  caption?: string;
-}
+import { galleryApi, type GalleryPhoto } from '../lib/database';
 
 const GalleryPage: React.FC<{ isAuthenticated: boolean }> = ({ isAuthenticated }) => {
-  const [photos, setPhotos] = useState<Photo[]>([]);
+  const [photos, setPhotos] = useState<GalleryPhoto[]>([]);
   const [showUploadForm, setShowUploadForm] = useState(false);
-  const [selectedPhoto, setSelectedPhoto] = useState<Photo | null>(null);
+  const [selectedPhoto, setSelectedPhoto] = useState<GalleryPhoto | null>(null);
   const [formData, setFormData] = useState({
     title: '',
     description: '',
@@ -35,80 +25,55 @@ const GalleryPage: React.FC<{ isAuthenticated: boolean }> = ({ isAuthenticated }
   ];
 
   useEffect(() => {
-    const savedPhotos = localStorage.getItem('brainlab-photos');
-    if (savedPhotos) {
-      setPhotos(JSON.parse(savedPhotos));
-    } else {
-      // Initialize with sample photos
-      const samplePhotos: Photo[] = [
-        {
-          id: '1',
-          url: 'https://images.pexels.com/photos/2599244/pexels-photo-2599244.jpeg?auto=compress&cs=tinysrgb&w=800',
-          title: 'Bio-inspired Robot Testing',
-          description: 'Testing phase of our alligator-inspired amphibious robot in the lab environment.',
-          category: 'Research',
-          uploadDate: '2024-01-15',
-          tags: ['Robots', 'Research', 'Bio-inspired'],
-          caption: 'Successful locomotion testing of amphibious robot prototype'
-        },
-        {
-          id: '2',
-          url: 'https://images.pexels.com/photos/8566473/pexels-photo-8566473.jpeg?auto=compress&cs=tinysrgb&w=800',
-          title: 'Team Meeting',
-          description: 'Weekly research discussion with PhD students and faculty members.',
-          category: 'Team Events',
-          uploadDate: '2024-01-10',
-          tags: ['Team Events', 'Meetings', 'Students'],
-          caption: 'Collaborative research planning session'
-        },
-        {
-          id: '3',
-          url: 'https://images.pexels.com/photos/2280571/pexels-photo-2280571.jpeg?auto=compress&cs=tinysrgb&w=800',
-          title: 'Microrobotics Lab Setup',
-          description: 'Advanced microrobotics laboratory with precision manipulation equipment.',
-          category: 'Lab Equipment',
-          uploadDate: '2024-01-05',
-          tags: ['Lab Equipment', 'Microrobotics', 'Research'],
-          caption: 'State-of-the-art micromanipulation facility'
-        }
-      ];
-      setPhotos(samplePhotos);
-      localStorage.setItem('brainlab-photos', JSON.stringify(samplePhotos));
+    async function fetchPhotos() {
+      try {
+        const data = await galleryApi.getAll();
+        setPhotos(data);
+      } catch (error) {
+        console.error('Error fetching gallery photos:', error);
+      }
     }
+    fetchPhotos();
   }, []);
 
-  const savePhotos = (updatedPhotos: Photo[]) => {
-    setPhotos(updatedPhotos);
-    localStorage.setItem('brainlab-photos', JSON.stringify(updatedPhotos));
-  };
-
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const tags = tagInput.split(',').map(tag => tag.trim()).filter(tag => tag.length > 0);
     
-    const newPhoto: Photo = {
-      ...formData,
-      tags,
-      id: Date.now().toString(),
-      uploadDate: new Date().toISOString().split('T')[0]
-    };
-    savePhotos([...photos, newPhoto]);
-    setFormData({
-      title: '',
-      description: '',
-      category: '',
-      url: '',
-      caption: '',
-      tags: []
-    });
-    setTagInput('');
-    setShowUploadForm(false);
+    try {
+      const created = await galleryApi.create({
+        url: formData.url,
+        title: formData.title,
+        description: formData.description,
+        category: formData.category,
+        upload_date: new Date().toISOString().split('T')[0],
+        tags: tags,
+        caption: formData.caption || null
+      });
+      setPhotos([created, ...photos]);
+      setFormData({
+        title: '',
+        description: '',
+        category: '',
+        url: '',
+        caption: '',
+        tags: []
+      });
+      setTagInput('');
+      setShowUploadForm(false);
+    } catch (error) {
+      console.error('Error saving photo:', error);
+    }
   };
 
-  const handleDelete = (id: string) => {
+  const handleDelete = async (id: string) => {
     if (confirm('Are you sure you want to delete this photo?')) {
-      const updatedPhotos = photos.filter(p => p.id !== id);
-      savePhotos(updatedPhotos);
+      try {
+        await galleryApi.delete(id);
+        setPhotos(photos.filter(p => p.id !== id));
+      } catch (error) {
+        console.error('Error deleting photo:', error);
+      }
     }
   };
 
@@ -374,7 +339,7 @@ const GalleryPage: React.FC<{ isAuthenticated: boolean }> = ({ isAuthenticated }
                     </div>
                     <div className="flex items-center space-x-1">
                       <Calendar className="w-4 h-4" />
-                      <span>{new Date(selectedPhoto.uploadDate).toLocaleDateString()}</span>
+                      <span>{new Date(selectedPhoto.upload_date).toLocaleDateString()}</span>
                     </div>
                   </div>
                   <div className="flex flex-wrap gap-2">
@@ -439,7 +404,7 @@ const GalleryPage: React.FC<{ isAuthenticated: boolean }> = ({ isAuthenticated }
                 </div>
                 <div className="flex justify-between items-center text-xs text-gray-500">
                   <span className="bg-blue-100 text-blue-800 px-2 py-1 rounded-full">{photo.category}</span>
-                  <span>{new Date(photo.uploadDate).toLocaleDateString()}</span>
+                  <span>{new Date(photo.upload_date).toLocaleDateString()}</span>
                 </div>
               </div>
             </div>

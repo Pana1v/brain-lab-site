@@ -1,19 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Plus, Edit2, Trash2, Save, X, Calendar, User, Tag, FolderOpen, Filter } from 'lucide-react';
-
-interface Project {
-  id: string;
-  title: string;
-  description: string;
-  status: 'ongoing' | 'completed';
-  lead: string;
-  startDate: string;
-  endDate?: string;
-  category: string;
-  tags: string[];
-  funding?: string;
-  collaborators?: string[];
-}
+import { projectsApi, type Project } from '../lib/database';
 
 const ProjectsPage: React.FC<{ isAuthenticated: boolean }> = ({ isAuthenticated }) => {
   const [projects, setProjects] = useState<Project[]>([]);
@@ -21,17 +8,17 @@ const ProjectsPage: React.FC<{ isAuthenticated: boolean }> = ({ isAuthenticated 
   const [editingProject, setEditingProject] = useState<Project | null>(null);
   const [selectedStatus, setSelectedStatus] = useState<string>('all');
   const [selectedTag, setSelectedTag] = useState<string>('all');
-  const [formData, setFormData] = useState<Omit<Project, 'id'>>({
+  const [formData, setFormData] = useState({
     title: '',
     description: '',
-    status: 'ongoing',
+    status: 'ongoing' as 'ongoing' | 'completed',
     lead: '',
-    startDate: '',
-    endDate: '',
+    start_date: '',
+    end_date: '',
     category: '',
-    tags: [],
+    tags: [] as string[],
     funding: '',
-    collaborators: []
+    collaborators: [] as string[]
   });
   const [tagInput, setTagInput] = useState('');
   const [collaboratorInput, setCollaboratorInput] = useState('');
@@ -43,93 +30,58 @@ const ProjectsPage: React.FC<{ isAuthenticated: boolean }> = ({ isAuthenticated 
   ];
 
   useEffect(() => {
-    const savedProjects = localStorage.getItem('brainlab-projects');
-    if (savedProjects) {
-      setProjects(JSON.parse(savedProjects));
-    } else {
-      // Initialize with sample projects
-      const sampleProjects: Project[] = [
-        {
-          id: '1',
-          title: 'Bio-inspired Amphibious Robot Development',
-          description: 'Development of an alligator-inspired amphibious robot capable of locomotion both on land and in water. The project focuses on gait parameter optimization using Bayesian optimization techniques.',
-          status: 'ongoing',
-          lead: 'Dr. Atul Thakur',
-          startDate: '2023-01-15',
-          category: 'Bio-inspired Robotics',
-          tags: ['Bio-inspired', 'Robotics', 'Machine Learning', 'Control Systems'],
-          funding: 'SERB, Govt. of India',
-          collaborators: ['IIT Bombay', 'University of Maryland']
-        },
-        {
-          id: '2',
-          title: 'Magnetic Microrobot for Cell Manipulation',
-          description: 'Development of magnetic microrobots for precise manipulation of biological cells. The project includes mechanophenotyping of live zebrafish embryos using minimally invasive techniques.',
-          status: 'ongoing',
-          lead: 'Dr. Atul Thakur',
-          startDate: '2022-08-01',
-          category: 'Microrobotics',
-          tags: ['Microrobotics', 'Bio-medical', 'Automation', 'Control Systems'],
-          funding: 'DST, Govt. of India'
-        },
-        {
-          id: '3',
-          title: 'Lizard-inspired Wall Climbing Robot',
-          description: 'Design and development of a pressure-sensitive adhesion-based wall climbing robot inspired by lizard locomotion. The project resulted in successful prototype development.',
-          status: 'completed',
-          lead: 'Dr. Atul Thakur',
-          startDate: '2019-03-01',
-          endDate: '2022-02-28',
-          category: 'Bio-inspired Robotics',
-          tags: ['Bio-inspired', 'Robotics', 'Adhesion', 'Climbing'],
-          funding: 'IMPRINT, MHRD'
-        },
-        {
-          id: '4',
-          title: 'Hyperspectral Imaging for Plastic Waste Classification',
-          description: 'Application of hyperspectral imaging and artificial neural networks for automated classification of post-consumer thermoplastics for recycling applications.',
-          status: 'completed',
-          lead: 'Dr. Atul Thakur',
-          startDate: '2021-06-01',
-          endDate: '2023-05-31',
-          category: 'Machine Learning',
-          tags: ['Machine Learning', 'Computer Vision', 'Environmental', 'AI'],
-          funding: 'Industry Collaboration'
-        }
-      ];
-      setProjects(sampleProjects);
-      localStorage.setItem('brainlab-projects', JSON.stringify(sampleProjects));
+    async function fetchProjects() {
+      try {
+        const data = await projectsApi.getAll();
+        setProjects(data);
+      } catch (error) {
+        console.error('Error fetching projects:', error);
+      }
     }
+    fetchProjects();
   }, []);
 
-  const saveProjects = (updatedProjects: Project[]) => {
-    setProjects(updatedProjects);
-    localStorage.setItem('brainlab-projects', JSON.stringify(updatedProjects));
-  };
-
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const tags = tagInput.split(',').map(tag => tag.trim()).filter(tag => tag.length > 0);
     const collaborators = collaboratorInput.split(',').map(collab => collab.trim()).filter(collab => collab.length > 0);
     
-    if (editingProject) {
-      const updatedProjects = projects.map(p => 
-        p.id === editingProject.id ? { ...formData, tags, collaborators, id: editingProject.id } : p
-      );
-      saveProjects(updatedProjects);
-      setEditingProject(null);
-    } else {
-      const newProject: Project = {
-        ...formData,
-        tags,
-        collaborators,
-        id: Date.now().toString()
-      };
-      saveProjects([...projects, newProject]);
+    try {
+      if (editingProject) {
+        const updated = await projectsApi.update(editingProject.id, {
+          title: formData.title,
+          description: formData.description,
+          status: formData.status,
+          lead: formData.lead,
+          start_date: formData.start_date,
+          end_date: formData.end_date || null,
+          category: formData.category,
+          tags: tags,
+          funding: formData.funding || null,
+          collaborators: collaborators
+        });
+        setProjects(projects.map(p => p.id === editingProject.id ? updated : p));
+        setEditingProject(null);
+      } else {
+        const created = await projectsApi.create({
+          title: formData.title,
+          description: formData.description,
+          status: formData.status,
+          lead: formData.lead,
+          start_date: formData.start_date,
+          end_date: formData.end_date || null,
+          category: formData.category,
+          tags: tags,
+          funding: formData.funding || null,
+          collaborators: collaborators
+        });
+        setProjects([created, ...projects]);
+      }
+      resetForm();
+      setShowForm(false);
+    } catch (error) {
+      console.error('Error saving project:', error);
     }
-    
-    resetForm();
-    setShowForm(false);
   };
 
   const resetForm = () => {
@@ -138,8 +90,8 @@ const ProjectsPage: React.FC<{ isAuthenticated: boolean }> = ({ isAuthenticated 
       description: '',
       status: 'ongoing',
       lead: '',
-      startDate: '',
-      endDate: '',
+      start_date: '',
+      end_date: '',
       category: '',
       tags: [],
       funding: '',
@@ -156,8 +108,8 @@ const ProjectsPage: React.FC<{ isAuthenticated: boolean }> = ({ isAuthenticated 
       description: project.description,
       status: project.status,
       lead: project.lead,
-      startDate: project.startDate,
-      endDate: project.endDate || '',
+      start_date: project.start_date,
+      end_date: project.end_date || '',
       category: project.category,
       tags: project.tags || [],
       funding: project.funding || '',
@@ -168,10 +120,14 @@ const ProjectsPage: React.FC<{ isAuthenticated: boolean }> = ({ isAuthenticated 
     setShowForm(true);
   };
 
-  const handleDelete = (id: string) => {
+  const handleDelete = async (id: string) => {
     if (confirm('Are you sure you want to delete this project?')) {
-      const updatedProjects = projects.filter(p => p.id !== id);
-      saveProjects(updatedProjects);
+      try {
+        await projectsApi.delete(id);
+        setProjects(projects.filter(p => p.id !== id));
+      } catch (error) {
+        console.error('Error deleting project:', error);
+      }
     }
   };
 
@@ -179,14 +135,6 @@ const ProjectsPage: React.FC<{ isAuthenticated: boolean }> = ({ isAuthenticated 
     const currentTags = tagInput.split(',').map(t => t.trim()).filter(t => t.length > 0);
     if (!currentTags.includes(tag)) {
       setTagInput(currentTags.length > 0 ? `${tagInput}, ${tag}` : tag);
-    }
-  };
-
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case 'ongoing': return 'bg-green-100 text-green-800';
-      case 'completed': return 'bg-blue-100 text-blue-800';
-      default: return 'bg-gray-100 text-gray-800';
     }
   };
 
@@ -390,8 +338,8 @@ const ProjectsPage: React.FC<{ isAuthenticated: boolean }> = ({ isAuthenticated 
                       </label>
                       <input
                         type="date"
-                        value={formData.startDate}
-                        onChange={(e) => setFormData({...formData, startDate: e.target.value})}
+                        value={formData.start_date}
+                        onChange={(e) => setFormData({...formData, start_date: e.target.value})}
                         className="w-full border border-gray-300 rounded-lg px-4 py-3 focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                         required
                       />
@@ -403,8 +351,8 @@ const ProjectsPage: React.FC<{ isAuthenticated: boolean }> = ({ isAuthenticated 
                       </label>
                       <input
                         type="date"
-                        value={formData.endDate}
-                        onChange={(e) => setFormData({...formData, endDate: e.target.value})}
+                        value={formData.end_date}
+                        onChange={(e) => setFormData({...formData, end_date: e.target.value})}
                         className="w-full border border-gray-300 rounded-lg px-4 py-3 focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                       />
                     </div>
@@ -595,8 +543,8 @@ const ProjectCard: React.FC<{
           <div className="flex items-center space-x-2 text-sm text-gray-600">
             <Calendar className="w-4 h-4" />
             <span>
-              {new Date(project.startDate).toLocaleDateString()}
-              {project.endDate && ` - ${new Date(project.endDate).toLocaleDateString()}`}
+              {new Date(project.start_date).toLocaleDateString()}
+              {project.end_date && ` - ${new Date(project.end_date).toLocaleDateString()}`}
             </span>
           </div>
           <div className="flex items-center space-x-2 text-sm text-gray-600">

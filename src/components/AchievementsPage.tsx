@@ -1,119 +1,72 @@
 import React, { useState, useEffect } from 'react';
 import { Plus, CreditCard as Edit2, Trash2, Save, X, Calendar, Award, Trophy, Medal, Star, Target, Users, BookOpen } from 'lucide-react';
-
-interface Achievement {
-  id: string;
-  title: string;
-  description: string;
-  category: 'award' | 'publication' | 'grant' | 'recognition' | 'milestone';
-  date: string;
-  organization?: string;
-  amount?: string;
-  recipient: string;
-  imageUrl?: string;
-  link?: string;
-}
+import { achievementsApi, type Achievement } from '../lib/database';
 
 const AchievementsPage: React.FC<{ isAuthenticated: boolean }> = ({ isAuthenticated }) => {
   const [achievements, setAchievements] = useState<Achievement[]>([]);
   const [showForm, setShowForm] = useState(false);
   const [editingAchievement, setEditingAchievement] = useState<Achievement | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
-  const [formData, setFormData] = useState<Omit<Achievement, 'id'>>({
+  const [formData, setFormData] = useState({
     title: '',
     description: '',
-    category: 'award',
+    category: 'award' as 'award' | 'publication' | 'grant' | 'recognition' | 'milestone',
     date: '',
     organization: '',
     amount: '',
     recipient: '',
-    imageUrl: '',
+    image_url: '',
     link: ''
   });
 
   useEffect(() => {
-    const savedAchievements = localStorage.getItem('brainlab-achievements');
-    if (savedAchievements) {
-      setAchievements(JSON.parse(savedAchievements));
-    } else {
-      // Initialize with sample achievements
-      const sampleAchievements: Achievement[] = [
-        {
-          id: '1',
-          title: 'SERB Early Career Research Award',
-          description: 'Received the prestigious SERB Early Career Research Award for outstanding research in bio-inspired robotics and artificial intelligence.',
-          category: 'award',
-          date: '2023-03-15',
-          organization: 'Science and Engineering Research Board (SERB), Govt. of India',
-          amount: '₹25,00,000',
-          recipient: 'Dr. Atul Thakur',
-          imageUrl: 'https://images.pexels.com/photos/5905709/pexels-photo-5905709.jpeg?auto=compress&cs=tinysrgb&w=800'
-        },
-        {
-          id: '2',
-          title: 'IEEE RA-L Publication',
-          description: 'Research paper on "Minimally invasive microrobotic system for mechanophenotyping of live zebrafish embryos" published in IEEE Robotics and Automation Letters.',
-          category: 'publication',
-          date: '2024-12-01',
-          organization: 'IEEE Robotics and Automation Letters',
-          recipient: 'Kamble, Y., Raj, A. & Thakur, A.',
-          link: 'https://doi.org/10.1109/LRA.2024.example'
-        },
-        {
-          id: '3',
-          title: 'DST-INSPIRE Faculty Award',
-          description: 'Awarded the DST-INSPIRE Faculty Award for exceptional research potential in the field of robotics and automation.',
-          category: 'recognition',
-          date: '2020-08-10',
-          organization: 'Department of Science and Technology, Govt. of India',
-          amount: '₹35,00,000',
-          recipient: 'Dr. Atul Thakur'
-        },
-        {
-          id: '4',
-          title: 'Best Paper Award - ICRA 2022',
-          description: 'Received the Best Paper Award at the International Conference on Robotics and Automation for research on bio-inspired locomotion.',
-          category: 'award',
-          date: '2022-05-25',
-          organization: 'IEEE International Conference on Robotics and Automation',
-          recipient: 'Dr. Atul Thakur and Team'
-        },
-        {
-          id: '5',
-          title: '50+ Research Publications Milestone',
-          description: 'Achieved the milestone of 50+ peer-reviewed research publications in top-tier journals and conferences.',
-          category: 'milestone',
-          date: '2024-01-01',
-          recipient: 'BRAIn Lab Team'
-        }
-      ];
-      setAchievements(sampleAchievements);
-      localStorage.setItem('brainlab-achievements', JSON.stringify(sampleAchievements));
+    async function fetchAchievements() {
+      try {
+        const data = await achievementsApi.getAll();
+        setAchievements(data);
+      } catch (error) {
+        console.error('Error fetching achievements:', error);
+      }
     }
+    fetchAchievements();
   }, []);
 
-  const saveAchievements = (updatedAchievements: Achievement[]) => {
-    setAchievements(updatedAchievements);
-    localStorage.setItem('brainlab-achievements', JSON.stringify(updatedAchievements));
-  };
-
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (editingAchievement) {
-      const updatedAchievements = achievements.map(a => 
-        a.id === editingAchievement.id ? { ...formData, id: editingAchievement.id } : a
-      );
-      saveAchievements(updatedAchievements);
-      setEditingAchievement(null);
-    } else {
-      const newAchievement: Achievement = {
-        ...formData,
-        id: Date.now().toString()
-      };
-      saveAchievements([...achievements, newAchievement]);
+    try {
+      if (editingAchievement) {
+        const updated = await achievementsApi.update(editingAchievement.id, {
+          title: formData.title,
+          description: formData.description,
+          category: formData.category,
+          date: formData.date,
+          organization: formData.organization || null,
+          amount: formData.amount || null,
+          recipient: formData.recipient,
+          image_url: formData.image_url || null,
+          link: formData.link || null
+        });
+        setAchievements(achievements.map(a => a.id === editingAchievement.id ? updated : a));
+        setEditingAchievement(null);
+      } else {
+        const created = await achievementsApi.create({
+          title: formData.title,
+          description: formData.description,
+          category: formData.category,
+          date: formData.date,
+          organization: formData.organization || null,
+          amount: formData.amount || null,
+          recipient: formData.recipient,
+          image_url: formData.image_url || null,
+          link: formData.link || null
+        });
+        setAchievements([created, ...achievements]);
+      }
+      resetForm();
+      setShowForm(false);
+    } catch (error) {
+      console.error('Error saving achievement:', error);
     }
-    resetForm();
-    setShowForm(false);
   };
 
   const resetForm = () => {
@@ -125,7 +78,7 @@ const AchievementsPage: React.FC<{ isAuthenticated: boolean }> = ({ isAuthentica
       organization: '',
       amount: '',
       recipient: '',
-      imageUrl: '',
+      image_url: '',
       link: ''
     });
   };
@@ -140,16 +93,20 @@ const AchievementsPage: React.FC<{ isAuthenticated: boolean }> = ({ isAuthentica
       organization: achievement.organization || '',
       amount: achievement.amount || '',
       recipient: achievement.recipient,
-      imageUrl: achievement.imageUrl || '',
+      image_url: achievement.image_url || '',
       link: achievement.link || ''
     });
     setShowForm(true);
   };
 
-  const handleDelete = (id: string) => {
+  const handleDelete = async (id: string) => {
     if (confirm('Are you sure you want to delete this achievement?')) {
-      const updatedAchievements = achievements.filter(a => a.id !== id);
-      saveAchievements(updatedAchievements);
+      try {
+        await achievementsApi.delete(id);
+        setAchievements(achievements.filter(a => a.id !== id));
+      } catch (error) {
+        console.error('Error deleting achievement:', error);
+      }
     }
   };
 
@@ -378,8 +335,8 @@ const AchievementsPage: React.FC<{ isAuthenticated: boolean }> = ({ isAuthentica
                     </label>
                     <input
                       type="url"
-                      value={formData.imageUrl}
-                      onChange={(e) => setFormData({...formData, imageUrl: e.target.value})}
+                      value={formData.image_url}
+                      onChange={(e) => setFormData({...formData, image_url: e.target.value})}
                       className="w-full border border-gray-300 rounded-lg px-4 py-3 focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                       placeholder="https://example.com/image.jpg"
                     />
@@ -413,9 +370,9 @@ const AchievementsPage: React.FC<{ isAuthenticated: boolean }> = ({ isAuthentica
             const CategoryIcon = getCategoryIcon(achievement.category);
             return (
               <div key={achievement.id} className="bg-white rounded-xl shadow-lg hover:shadow-xl transition-all duration-300 border border-gray-100 overflow-hidden">
-                {achievement.imageUrl && (
+                {achievement.image_url && (
                   <img
-                    src={achievement.imageUrl}
+                    src={achievement.image_url}
                     alt={achievement.title}
                     className="w-full h-48 object-cover"
                   />

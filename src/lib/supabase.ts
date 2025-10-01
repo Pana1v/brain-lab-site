@@ -154,6 +154,123 @@ export interface Database {
           updated_at?: string
         }
       }
+      research_papers: {
+        Row: {
+          id: string
+          title: string
+          journal: string
+          year: string
+          authors: string
+          doi: string
+          featured: boolean
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          title: string
+          journal: string
+          year: string
+          authors: string
+          doi: string
+          featured?: boolean
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          title?: string
+          journal?: string
+          year?: string
+          authors?: string
+          doi?: string
+          featured?: boolean
+          created_at?: string
+          updated_at?: string
+        }
+      }
+      gallery_photos: {
+        Row: {
+          id: string
+          url: string
+          title: string
+          description: string
+          category: string
+          upload_date: string
+          tags: string[]
+          caption: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          url: string
+          title: string
+          description: string
+          category: string
+          upload_date: string
+          tags?: string[]
+          caption?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          url?: string
+          title?: string
+          description?: string
+          category?: string
+          upload_date?: string
+          tags?: string[]
+          caption?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+      }
+      achievements: {
+        Row: {
+          id: string
+          title: string
+          description: string
+          category: 'award' | 'publication' | 'grant' | 'recognition' | 'milestone'
+          date: string
+          organization: string | null
+          amount: string | null
+          recipient: string
+          image_url: string | null
+          link: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          title: string
+          description: string
+          category: 'award' | 'publication' | 'grant' | 'recognition' | 'milestone'
+          date: string
+          organization?: string | null
+          amount?: string | null
+          recipient: string
+          image_url?: string | null
+          link?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          title?: string
+          description?: string
+          category?: 'award' | 'publication' | 'grant' | 'recognition' | 'milestone'
+          date?: string
+          organization?: string | null
+          amount?: string | null
+          recipient?: string
+          image_url?: string | null
+          link?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+      }
     }
   }
 }
